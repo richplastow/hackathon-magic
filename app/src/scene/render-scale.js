@@ -1,10 +1,11 @@
 /**
  * @fileoverview
  * The adaptive render scale: a pure controller that keeps the frame time
- * between 30 and about 55 fps by lowering the drawing buffer's pixels per
- * CSS pixel when frames are slow, and raising it, as a trial, when they
- * hold at 55 fps or better. It imports nothing and touches no renderer, so
- * Node can run it, and it allocates nothing after its state is made.
+ * between about 28 and about 55 fps by lowering the drawing buffer's
+ * pixels per CSS pixel when frames are slow, as far as a tenth of a pixel,
+ * and raising it, as a trial, when they hold at 55 fps or better. It
+ * imports nothing and touches no renderer, so Node can run it, and it
+ * allocates nothing after its state is made.
  */
 
 // The frame time at and under which the scale may rise, in seconds: 55 fps,
@@ -23,18 +24,24 @@ const RAISE_BACKOFF_SECONDS = 30;
 // seconds.
 const RAISE_HOLD_SECONDS = 3;
 // The share of the computed lower scale that a drop takes, unitless, so
-// every drop is at least a tenth and lands under 30 fps rather than on it.
+// every drop is at least a tenth and lands over 30 fps rather than on it.
 const RENDER_SCALE_MARGIN = 0.9;
 // What a raise multiplies the scale by, unitless.
 const RENDER_SCALE_RAISE_FACTOR = 1.1;
 // How long the controller waits after a change, and at the start, before
 // it judges, in seconds.
 const RENDER_SCALE_SETTLE_SECONDS = 0.5;
-// The frame time past which the scale drops, in seconds: 30 fps.
-const SLOW_FRAME_SECONDS = 1 / 30;
+// The frame time past which the scale drops, in seconds: 28 fps, a margin
+// under the 30 fps aimed at, so a web view that caps frames at 30 fps,
+// whose frame times jitter about a thirtieth, never reads as slow and
+// drops the scale for nothing. The drop itself aims at 30 fps.
+const SLOW_FRAME_SECONDS = 1 / 28;
+const TARGET_FRAME_SECONDS = 1 / 30;
 
-/** The least render scale, in drawing-buffer pixels per reference CSS pixel. */
-export const MIN_RENDER_SCALE = 0.35;
+/** The least render scale, in drawing-buffer pixels per reference CSS
+ * pixel: a tenth, so a 500 pixel studio window draws 50 pixels across, as
+ * a frame rate in the room counts for more than detail. */
+export const MIN_RENDER_SCALE = 0.1;
 /** The render scale the app starts at, in pixels per reference CSS pixel. */
 export const START_RENDER_SCALE = 1;
 
@@ -142,7 +149,7 @@ export const stepRenderScale = (state, ceiling, deltaSeconds) => {
       state,
       Math.max(
         state.scale *
-          Math.sqrt(SLOW_FRAME_SECONDS / state.smoothedFrameSeconds) *
+          Math.sqrt(TARGET_FRAME_SECONDS / state.smoothedFrameSeconds) *
           RENDER_SCALE_MARGIN,
         MIN_RENDER_SCALE,
       ),

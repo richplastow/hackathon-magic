@@ -34,19 +34,26 @@ const RIGHT_KEY_CAP = `\u27A1${TEXT_VARIATION_SELECTOR}`;
  *   scene". A device with a mouse gets the arrow's key in a hint on a
  *   second line.
  * - A disabled button says why in one plain line: "No next scene: this is
- *   the end" or "No previous scene: this is the start".
+ *   the end" or "No previous scene: this is the start", or, while the
+ *   page is locked until a click anywhere, "Click anywhere to play", or
+ *   "Tap anywhere to play" on a touch screen.
  * - The text is plain data, for renderRichText() to turn into DOM nodes:
  *   an array of lines, each an array of parts. A part is a string, a key
  *   cap `{ key }`, or a hint `{ hint: [...] }` of strings and key caps,
  *   which draws grey and italic.
  * - Throws on a `kind` it does not know.
  * @param isDisabled Whether the button is disabled.
+ * @param isLocked Whether the page is locked until a click anywhere, which
+ *   is why a disabled button is disabled.
  * @param isTouch Whether the device is a touch screen, which shows no key
  *   hint.
  * @param kind `"next"` or `"previous"`.
  * @returns The tooltip's lines of parts.
  */
-export const tooltipTextOf = ({ isDisabled, isTouch, kind }) => {
+export const tooltipTextOf = ({ isDisabled, isLocked, isTouch, kind }) => {
+  if (isDisabled && isLocked) {
+    return [[isTouch ? "Tap anywhere to play" : "Click anywhere to play"]];
+  }
   switch (kind) {
     case "next":
       if (isDisabled) return [["No next scene: this is the end"]];

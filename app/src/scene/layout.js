@@ -26,6 +26,12 @@ export const SHAPE_BOB_HERTZ = 0.5;
 // How far each slot's bob lags the one before, in whole cycles.
 export const SHAPE_BOB_PHASE_TURNS = 0.125;
 
+// The snowball material, which the step scenes' snowman and the shader's
+// magic snowball share: near white, rough, with shadows the shader tints
+// cool. An sRGB `#rrggbb` string, and a roughness from 0 to 1.
+export const SNOWBALL_COLOR = "#f4f9ff";
+export const SNOWBALL_ROUGHNESS = 0.9;
+
 /** #### Counts the shape slots in use, up to the highest of radius above 0
  * - A slot of radius 0 below a larger one still counts, as the loops that
  *   stop at the count must reach the larger slot.

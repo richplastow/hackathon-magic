@@ -13,7 +13,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "rollup -c"
+    "build": "rollup -c",
+    "build:studio": "rollup -c rollup.studio.config.js"
   },
   "devDependencies": {
     "@rollup/plugin-terser": "1.0.2",

@@ -28,14 +28,15 @@
         }
       }
     </script>
+    <script src="vendor/immersive/immersive-flexmagic.js"></script>
     <script type="module" src="src/main.js"></script>
   </head>
   <body>
     <canvas
       class="scene"
       role="img"
-      aria-label="Placeholder shapes that change from one scene to the next,
-        turning slowly"
+      aria-label="A Christmas pudding, a snowman and a blobby snowman, one
+        a scene, knocked down with magic snowballs"
     ></canvas>
     <svg
       class="icon-sprites"
@@ -107,7 +108,12 @@
     <div class="caption" role="status" hidden>
       <h2 data-caption-title></h2>
       <p data-caption-text></p>
+      <p data-caption-hint hidden>
+        <span data-input="keyboard">Click anywhere to play</span>
+        <span data-input="touch">Tap anywhere to play</span>
+      </p>
     </div>
+    <pre class="studio-debug" role="status" hidden></pre>
     <div class="prompt" role="status">
       <p data-prompt="next" hidden>
         <span data-input="keyboard">
@@ -144,14 +150,20 @@
             the next scene.
           </li>
           <li>
+            Press and hold the scene to charge a magic snowball, and let go
+            to throw it. A big one knocks a part of the object away; a small
+            one only halves it. Knock every part down to go on.
+          </li>
+          <li>
             Drag to orbit the scene, Shift + drag to pan, scroll or pinch to
             zoom, and double-click to reset the view.
           </li>
         </ul>
         <p data-input="touch">
-          Tap the left and right arrows to move between scenes. Drag with one
-          finger to orbit the scene, drag with two fingers to pan, and pinch to
-          zoom.
+          Press and hold the scene to charge a magic snowball, and let go to
+          throw it. Tap the left and right arrows to move between scenes. Drag
+          with one finger to orbit the scene, drag with two fingers to pan, and
+          pinch to zoom.
         </p>
         <h2 style="margin-top: 1.5rem;">Settings</h2>
         <fieldset class="setting">
@@ -222,7 +234,7 @@
     </dialog>
     <dialog class="page-dialog" data-page="welcome">
       <h1>Hackathon Magic</h1>
-      <h2>Placeholder scenes, until the concept is chosen</h2>
+      <h2>Press and hold to charge a magic snowball, then let go</h2>
       <p>
         <span data-input="keyboard">
           For help and settings, press <kbd class="key-cap">h</kbd>

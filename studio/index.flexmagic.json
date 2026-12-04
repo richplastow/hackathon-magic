@@ -1,0 +1,45 @@
+{
+  "schemaId": "hackathon-team-a-minigame-v2",
+  "label": "Team Minigame",
+  "groups": [
+    {
+      "label": "Team Minigame",
+      "settings": [
+        {
+          "id": "team",
+          "label": "Team",
+          "type": "text",
+          "value": "a",
+          "options": [
+            {
+              "value": "a",
+              "label": "Team A"
+            },
+            {
+              "value": "b",
+              "label": "Team B"
+            }
+          ]
+        },
+        {
+          "id": "gameState",
+          "label": "Game State",
+          "type": "variableExpression",
+          "variableType": "string"
+        },
+        {
+          "id": "stepsDone",
+          "label": "Steps Done Atom",
+          "type": "variablePicker",
+          "variableType": "int"
+        },
+        {
+          "id": "showDebug",
+          "label": "Show Debug",
+          "type": "bool",
+          "value": false
+        }
+      ]
+    }
+  ]
+}

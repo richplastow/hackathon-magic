@@ -18,9 +18,11 @@ import { tooltipTextOf } from "./button-rules.js";
  *   disabled arrow is disabled.
  * @param container The element holding the buttons, `.controls`.
  * @param handlers `onNext` and `onPrevious`, each called with no arguments
- *   on an activation of its button; `isTouch`, called with no arguments to
- *   tell whether the device is a touch screen; and `tooltip`, from
- *   connectTooltip().
+ *   on an activation of its button; `isLocked`, called with no arguments
+ *   to tell whether the page is locked until a click anywhere, which a
+ *   disabled arrow's tooltip then says; `isTouch`, called with no
+ *   arguments to tell whether the device is a touch screen; and
+ *   `tooltip`, from connectTooltip().
  * @returns `setNextDisabled` and `setPreviousDisabled`, each taking
  *   whether the page disables its button, which greys it with
  *   `aria-disabled` and keeps it in the tab order, so its tooltip can say
@@ -29,7 +31,7 @@ import { tooltipTextOf } from "./button-rules.js";
  */
 export const connectSceneArrows = (
   container,
-  { isTouch, onNext, onPrevious, tooltip },
+  { isLocked, isTouch, onNext, onPrevious, tooltip },
 ) => {
   const next = container.querySelector('button[data-walk="next"]');
   const previous = container.querySelector('button[data-walk="previous"]');
@@ -38,6 +40,7 @@ export const connectSceneArrows = (
   const nextTooltip = tooltip.attach(next, () =>
     tooltipTextOf({
       isDisabled: isButtonDisabled(next),
+      isLocked: isLocked(),
       isTouch: isTouch(),
       kind: "next",
     }),
@@ -45,6 +48,7 @@ export const connectSceneArrows = (
   const previousTooltip = tooltip.attach(previous, () =>
     tooltipTextOf({
       isDisabled: isButtonDisabled(previous),
+      isLocked: isLocked(),
       isTouch: isTouch(),
       kind: "previous",
     }),

@@ -479,7 +479,9 @@ export const raymarchFragmentShader = /* glsl */ `
       #pragma unroll_loop_end
     #endif
 
-    // The ambient and hemisphere lights, as diffuse irradiance.
+    // The ambient and hemisphere lights, as diffuse irradiance, which is
+    // all that lights a surface turned from the key or in its shadow, so
+    // the material's shadow tint, sceneShadowTintOf(), goes on it.
     vec3 irradiance = getAmbientLightIrradiance(ambientLightColor);
     #if NUM_HEMI_LIGHTS > 0
       #pragma unroll_loop_start
@@ -491,6 +493,7 @@ export const raymarchFragmentShader = /* glsl */ `
       }
       #pragma unroll_loop_end
     #endif
+    irradiance *= sceneShadowTintOf(materialId);
     RE_IndirectDiffuse(
       irradiance,
       geometryPosition,

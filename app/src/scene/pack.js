@@ -87,8 +87,52 @@ export const writeSceneBound = (bound, floats) => {
   return bound;
 };
 
-/** Gives an sRGB `#rrggbb` string's r, g and b, each 0 to 1. */
-const channelsOf = (hex) =>
+/** #### Packs a scene's shape flags into bit masks, a bit a slot
+ * - A scene may list, by index into its `shapes`, `coolShadowShapes`,
+ *   whose shadows the shader tints cool; `hardShapes`, which join the
+ *   field by a plain minimum, crisp against the rest, and keep their own
+ *   colour; `spottedShapes`, which wear the shader's spot texture in the
+ *   scene's `spotColor`; and `cappedShapes`, which wear its cap, a round
+ *   patch over the top, in the scene's `capColor`. Each list may be
+ *   missing.
+ * - Throws on an index outside the scene's shapes.
+ * @param scene A scene from `SCENES`: `id`, `shapes` and the lists.
+ * @returns `capped`, `coolShadow`, `hard` and `spotted`, each a mask with
+ *   bit `i` set for shape `i`, and `capColor` and `spotColor`, each
+ *   colour's r, g and b, 0 to 1, or black when the scene names none.
+ */
+export const sceneFlagsOf = (scene) => {
+  const maskOf = (name) =>
+    (scene[name] ?? []).reduce((mask, index) => {
+      const isShape =
+        Number.isInteger(index) && index >= 0 && index < scene.shapes.length;
+      if (!isShape) {
+        throw new Error(`Scene "${scene.id}" ${name} names shape ${index}`);
+      }
+      return mask | (1 << index);
+    }, 0);
+  return {
+    capColor: channelsOf(scene.capColor ?? "#000000"),
+    capped: maskOf("cappedShapes"),
+    coolShadow: maskOf("coolShadowShapes"),
+    hard: maskOf("hardShapes"),
+    spotColor: channelsOf(scene.spotColor ?? "#000000"),
+    spotted: maskOf("spottedShapes"),
+  };
+};
+
+/** #### Tells whether a scene's flags give any shape a texture
+ * @param flags The flags, as sceneFlagsOf() gives them.
+ * @returns Whether any shape is spotted or capped.
+ */
+export const isSceneTextured = (flags) =>
+  flags.spotted !== 0 || flags.capped !== 0;
+
+/** #### Gives an sRGB `#rrggbb` string's r, g and b, each 0 to 1
+ * @param hex The colour, as `#rrggbb`.
+ * @returns A new array of the three channels.
+ */
+export const channelsOf = (hex) =>
   [0, 1, 2].map(
     (channel) =>
       parseInt(

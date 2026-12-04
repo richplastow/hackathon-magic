@@ -1464,3 +1464,101 @@ body {
 .loading[data-failed] > :not([data-loading="failed"]) {
   display: none;
 }
+
+/*
+ * The caption's hint, src/ui/caption.js: a line under the text that says
+ * the page is locked until a click anywhere, which src/main.js shows after
+ * a wait and hides on the click. It has no animation of its own.
+ */
+.caption > [data-caption-hint] {
+  margin-block-start: var(--caption-gap);
+  color: var(--hint-color);
+  font-size: 0.875em;
+  font-style: italic;
+}
+
+.caption > [data-caption-hint][hidden] {
+  display: none;
+}
+
+/*
+ * Studio Mode, src/studio/studio.js: the page as a window about 400 pixels
+ * square in a studio Experience, which src/main.js marks with
+ * `data-studio` on `<html>`. The root font size ignores the small-view
+ * scaling, as the window is always small. The page shows through to the
+ * scene behind it, so the body paints no colour, and the page is always in
+ * Dark Mode. The mark is `experience` in the studio and `browser` in a
+ * browser with `?mode=studio`, where the body paints a dark blue instead,
+ * to stand in for the studio's scene. The Menu button, the toolbar with
+ * both arrows, the prompt and the welcome dialog are gone, as only the
+ * game moves a window on, and the caption is much bigger. The debug
+ * panel, `.studio-debug`, shows the bridge's state at the top while the
+ * Show Debug setting is on.
+ */
+:root[data-studio] {
+  font-size: 100%;
+  --caption-font-size: 1.5rem;
+  --caption-max-width: 100%;
+  --caption-side-clearance: 1rem;
+  --caption-title-font-size: 1.125rem;
+  --panel-padding: 0.75rem;
+  --round-button-icon-size: 2.75rem;
+  --round-button-size: 5.5rem;
+}
+
+:root[data-studio] {
+  /* Chromium paints an iframe's base background opaque, in its root's
+     canvas colour, white for light, when the root's colour scheme differs
+     from that of the element embedding it. The root therefore follows the
+     embedder: with both schemes allowed, its scheme is the preferred one,
+     which an iframe takes from its embedding element's own scheme. A
+     fixed `light` here painted the room's windows white once the studio's
+     page was dark. This comes after the `data-color-scheme` rules, so it
+     wins over the Dark Mode src/main.js sets in Studio Mode. */
+  color-scheme: light dark;
+  background-color: transparent;
+}
+
+:root[data-studio] body {
+  /* Dark Mode for all the page holds: every `light-dark()` colour and
+     `CanvasText` below the root follow the body's scheme, not the root's,
+     so the root can follow the embedder and the page still be dark. */
+  color-scheme: dark;
+}
+
+:root[data-studio] body,
+:root[data-studio] .scene {
+  background-color: transparent;
+}
+
+:root[data-studio="browser"] body {
+  background-color: #10204a;
+}
+
+:root[data-studio] .menu-button,
+:root[data-studio] .controls,
+:root[data-studio] .prompt,
+:root[data-studio] .page-dialog {
+  display: none;
+}
+
+.studio-debug {
+  position: fixed;
+  inset: 0.5rem 0.5rem auto;
+  z-index: var(--tooltip-layer);
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: var(--tooltip-radius);
+  background-color: var(--tooltip-background);
+  color: var(--tooltip-color);
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  pointer-events: none;
+}
+
+.studio-debug[hidden] {
+  display: none;
+}

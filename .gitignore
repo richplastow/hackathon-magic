@@ -1,0 +1,18 @@
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Editors and agents
+.claude/
+CLAUDE.md
+.idea/
+*.swp
+
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+
+# Scratch files, such as orchestrate-plan readouts
+tmp-*

@@ -1,0 +1,22 @@
+{
+  "name": "hackathon-magic",
+  "version": "0.0.1",
+  "description": "Immersive Interactive Team A Hackathon, 4th December 2026",
+  "homepage": "https://richplastow.com/hackathon-magic/",
+  "bugs": "https://github.com/richplastow/hackathon-magic/issues",
+  "license": "MIT",
+  "author": "Rich Plastow",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/richplastow/hackathon-magic.git"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c"
+  },
+  "devDependencies": {
+    "@rollup/plugin-terser": "1.0.2",
+    "rollup": "4.69.0"
+  }
+}

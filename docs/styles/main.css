@@ -1,0 +1,1466 @@
+/*
+ * The page follows the operating system's light or dark mode through
+ * `color-scheme`, `light-dark()` and the system colour `CanvasText`, so its
+ * colours need no media query. src/main.js writes the colour scheme's mode,
+ * `system`, `light` or `dark`, as `data-color-scheme` on `<html>`, and the
+ * two rules after the custom properties turn Light and Dark into a fixed
+ * `color-scheme`; System keeps `light dark`. The only media queries are
+ * `prefers-reduced-motion`, which swaps the buttons' bounces for plain
+ * transitions and slows the spinner; `hover: hover`, which limits the hover
+ * bounce to devices that hover; `hover: none` with `pointer: coarse`,
+ * which says which of a prompt's two wordings to show; and a small view,
+ * under 500px high or 440px wide, or tinier, under 430px high or 375px
+ * wide, which scales every `rem` and `em` size.
+ * The scene keeps its own colours whatever the colour scheme:
+ * src/scene/scenes.js sets them. Where a ray misses the scene, the
+ * fragment shader writes a clear pixel, so the page colour shows through
+ * the transparent canvas as the background.
+ */
+
+/*
+ * Quicksand, self-hosted: one variable Latin file that covers weights 500 to
+ * 700. Glyphs outside `unicode-range` fall back to the next family.
+ */
+@font-face {
+  font-family: "Quicksand";
+  font-display: swap; /* show the fallback font at once, then swap */
+  font-weight: 500 700;
+  src: url("../vendor/fonts/quicksand/quicksand-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  /* a small or tiny device's root font size, a share of the usual: see the
+     media queries below, whose thresholds a custom property cannot hold */
+  --small-device-font-size: 85%;
+  --tiny-device-font-size: 75%;
+  /* Quicksand's weights, unitless: the root's, the buttons' and the
+     headings' */
+  --body-font-weight: 500;
+  --button-font-weight: 700;
+  --heading-font-weight: 700;
+  /* every button's bounces, as scales: the fraction of its size it grows
+     or shrinks to, and the overshoot it passes on the way, each unitless */
+  --bounce-hover-duration: 300ms; /* hover and unhover */
+  --bounce-hover-overshoot: 1.075;
+  --bounce-hover-scale: 1.05;
+  --bounce-press-duration: 200ms; /* press and release */
+  --bounce-press-overshoot: 1.15;
+  --bounce-press-scale: 1.1;
+  /* the plain transition to a state's settled scale, under reduced motion */
+  --bounce-reduced-duration: 100ms;
+  --bounce-release-undershoot: 0.95; /* the dip before settling at 1 */
+  --bounce-unhover-undershoot: 0.95;
+  /* the arrow buttons that walk the scenes: an opaque disc behind a
+     chevron, white on the light page and black on the dark page */
+  --round-button-background: light-dark(#ffffff, #000000);
+  --round-button-color: CanvasText;
+  --round-button-icon-size: 1.5rem;
+  --round-button-size: 3rem; /* the button's width and height */
+  --controls-gap: 0.5rem; /* the least between neighbouring controls */
+  /* the toolbar's ends from the viewport's sides, leaving the space
+     between the arrow buttons for the controls that go between them */
+  --controls-inset: 1.5rem;
+  --controls-offset: 1.5rem; /* the toolbar's from the viewport's bottom */
+  --controls-fade-duration: 200ms; /* Escape's fade out and back in */
+  /* a disabled round button: the whole button at 40 % and its icon at 50 %
+     more, so it looks very faint, easing between the two states */
+  --disabled-icon-opacity: 0.5;
+  --disabled-opacity: 0.4;
+  --disabled-transition-duration: 0.3s;
+  /* the page dialogs, the prompt and the caption: a panel in the page's
+     colours */
+  --panel-background: light-dark(rgb(255 255 255 / 0.9), rgb(0 0 0 / 0.75));
+  --panel-color: CanvasText;
+  --panel-gap: 0.75rem; /* between a panel's lines */
+  --panel-padding: 1.25rem;
+  --panel-radius: 0.75rem;
+  --dialog-max-width: 32rem;
+  --dialog-gutter: 1rem; /* the least from the dialog to the viewport */
+  --prompt-landscape-padding-block: 0.625rem; /* above and below its words */
+  --prompt-hidden-scale: 0.8; /* its size before it fades in, of 1 */
+  --prompt-hide-duration: 0.3s; /* fade out and shrink */
+  --prompt-leaving-scale: 0.9; /* its size as it fades out, of 1 */
+  --prompt-offset: 1.5rem; /* the prompt's from the viewport's top */
+  /* the scale's origin, down the panel from its top: a little above its
+     centre, so it seems to come from and go to nearer the viewport's top */
+  --prompt-origin-y: 25%;
+  --prompt-show-duration: 0.5s; /* fade in and grow, with no bounce */
+  /* the least from the prompt to the viewport's sides, clearing the
+     Play/Pause button's place at the top right */
+  --prompt-side-clearance: calc(
+    var(--controls-inset) + var(--play-button-size) + var(--controls-gap)
+  );
+  /* the caption of a scene, a subtitle at the bottom centre */
+  --caption-font-size: 1.125rem;
+  --caption-gap: 0.25rem; /* between the caption's title and its text */
+  --caption-max-width: 40rem;
+  --caption-offset: 0.75rem; /* the caption's above the toolbar */
+  /* the scale's origin, down the box from its top: 25% above its bottom,
+     as the prompt's is 25% below its top, so it seems to rise from below
+     as it appears, and fall back as it fades out */
+  --caption-origin-y: 75%;
+  /* the least from the caption to the viewport's sides */
+  --caption-side-clearance: 4rem;
+  --caption-title-font-size: 0.875rem;
+  /* the Play/Pause button at the top right: a disc like the arrow
+     buttons', in the page's colours */
+  --play-button-background: var(--round-button-background);
+  --play-button-color: var(--round-button-color);
+  --play-button-icon-size: var(--round-button-icon-size);
+  --play-button-offset: 1.5rem; /* the button's from the viewport's top */
+  /* the progress ring round the Play/Pause button while autoplay plays: a
+     grey line, clear of the keyboard focus ring round the button's face */
+  --play-progress-color: #888888;
+  --play-progress-fade-duration: 0.3s;
+  --play-progress-gap: 0.375rem; /* from the button's edge to the ring's */
+  --play-progress-width: 4px;
+  --play-button-size: var(--round-button-size); /* its width and height */
+  /* a hint's words, such as "press [p] to play": a grey that reads on a
+     panel in both schemes */
+  --hint-color: light-dark(#787878, #909090);
+  /* a key cap, a key's name drawn as a small keyboard key, sized in em so
+     it follows the text round it; its border is the text's colour */
+  --key-cap-border-bottom-width: 2px;
+  --key-cap-border-width: 1px;
+  --key-cap-margin-inline: 0.15em;
+  --key-cap-padding-inline: 0.2em;
+  --key-cap-p-raise: 2px; /* lifts the "p" so its tail clears the border */
+  --key-cap-radius: 0.25em; /* slightly rounded */
+  --key-cap-size: 1.5em; /* its height, and least width: a square */
+  /* the prompt's and dialogs' text buttons: a capsule in the page's
+     colour, a dark grey in the dark scheme, at least as high as a round
+     button, so it is also a finger's width and height */
+  --text-button-background: light-dark(var(--page-color), #222222);
+  --text-button-min-height: var(--round-button-size);
+  --text-button-padding-inline: calc(1rem + 1em); /* each side, on all */
+  --text-button-radius: 100vmax; /* more than half any capsule's height */
+  /* the Previous Track button, `<<`: a round button at the top left,
+     fading and growing in, and fading and shrinking out */
+  --previous-track-hidden-scale: 0.7; /* its size when hidden, of 1 */
+  --previous-track-hide-duration: 0.3s; /* fade out and shrink */
+  --previous-track-overshoot-scale: 1.1; /* the bounce past 1 on showing */
+  --previous-track-show-duration: 0.5s; /* fade in and grow */
+  /* the Previous Track icon drawn inline in a tooltip, in a circle a little
+     bigger than a key cap, holding an icon a little smaller than it */
+  --inline-button-border-width: 1px;
+  --inline-button-icon-size: 1em;
+  --inline-button-margin-inline: 0.15em;
+  --inline-button-size: 1.75em;
+  /* the Help and Settings modal, opened by the Menu button: it fades and
+     grows in with no overshoot, and fades and shrinks out, from a point
+     near the button, over a scrim that dims the page behind it and fades
+     in and out more slowly */
+  --help-close-duration: 0.2s;
+  --help-dismiss-gap: 0.5rem; /* between the text column and the button */
+  --help-heading-font-size: 1.2rem;
+  --help-list-gap: 0.375rem; /* between a list's items */
+  --help-open-duration: 0.4s;
+  --help-origin: 15% 14%; /* left, top, of the panel's own box */
+  --help-scrim-close-duration: 0.4s;
+  /* the page's own colour at 70% opacity, so the panel's edge shows */
+  --help-scrim-color: color-mix(in srgb, var(--page-color) 70%, transparent);
+  --help-scrim-open-duration: 0.8s;
+  --help-start-scale: 0.7; /* its size before it grows, of 1 */
+  /* the modal's segmented toggles: native radios drawn as a capsule of
+     options, the checked one filled */
+  --segment-border-color: light-dark(#bbbbbb, #555555);
+  --segment-border-width: 1px;
+  --segment-checked-background: CanvasText;
+  --segment-checked-color: Canvas;
+  --segment-focus-width: 3px;
+  --segment-min-height: 2.5rem; /* a touch target */
+  --segment-padding-inline: 1rem;
+  --segment-transition-duration: 0.15s;
+  --setting-gap: 0.5rem; /* between a toggle and its hint, and a legend */
+  /* the one tooltip beside the circular buttons: a small panel in the
+     page's colours with a pointer to the button */
+  --tooltip-background: light-dark(#181818, #eeeeee); /* the page's, reversed */
+  --tooltip-color: light-dark(#ffffff, #000000);
+  --tooltip-font-size: 0.875rem;
+  /* the hint's grey, on the reversed ground */
+  --tooltip-hint-color: light-dark(#a0a0a0, #606060);
+  --tooltip-gap: 0.75rem; /* from the button to the tooltip's box */
+  --tooltip-gutter: 0.5rem; /* the least from the box to the viewport */
+  --tooltip-hidden-scale: 0.7; /* its size when hidden, a fraction of 1 */
+  --tooltip-hide-duration: 0.2s; /* shrink and fade out */
+  --tooltip-layer: 10; /* the stacking order: above every other layer */
+  --tooltip-line-height: 1.4; /* unitless, a little over the font's own */
+  --tooltip-max-width: 16rem;
+  --tooltip-overshoot-scale: 1.1; /* the bounce past 1 on showing */
+  --tooltip-padding: 0.5rem 0.75rem;
+  --tooltip-radius: calc(var(--panel-radius) / 2); /* half a panel's */
+  --tooltip-pointer-size: 0.5rem; /* the triangle's depth */
+  --tooltip-show-duration: 0.3s; /* fade in and bounce */
+  /* the page's colour, showing through the transparent canvas: a light grey
+     on the light page and a near-black on the dark page, set here rather
+     than left to the system's `Canvas`, so every device shows the same.
+     The vignette shader assumes these two colours: raymarch/vignette.js
+     holds copies, so change both together */
+  --page-color: light-dark(#eeeeee, #181818);
+  /* the loading screen's spinner: a ring with one dark quarter, turning */
+  --loading-fade-duration: 1s; /* the background's fade out, once loaded */
+  /* the spinner's and its words' fade out, four times faster */
+  --loading-content-fade-duration: calc(var(--loading-fade-duration) / 4);
+  --loading-gap: 1rem; /* between the spinner and its words */
+  --loading-spinner-size: 3rem; /* its width and height */
+  --loading-words-width: 8rem; /* the words' width, drawn as an SVG */
+  --loading-spinner-stroke: 0.3rem; /* the ring's thickness */
+  --loading-spinner-track: light-dark(
+    rgb(0 0 0 / 0.15),
+    rgb(255 255 255 / 0.2)
+  );
+  --loading-turn-duration: 900ms; /* one turn */
+  --loading-reduced-turn-duration: 3s; /* one turn, under reduced motion */
+
+  color-scheme: light dark;
+  font-family: "Quicksand", system-ui, sans-serif;
+  font-weight: var(--body-font-weight);
+}
+
+h1,
+h2 {
+  font-weight: var(--heading-font-weight);
+}
+
+/*
+ * The colour scheme cycle's Light Mode and Dark Mode, set by src/main.js
+ * as `data-color-scheme`: a fixed `color-scheme` makes every `light-dark()`
+ * colour and `CanvasText` follow it, whatever the operating system prefers.
+ */
+:root[data-color-scheme="light"] {
+  color-scheme: light;
+}
+
+:root[data-color-scheme="dark"] {
+  color-scheme: dark;
+}
+
+/* A small or a tiny device: every size in `rem` or `em` scales to a share
+   of the usual, in one jump, by the root's font size, which they all
+   follow. Sizes in `px`, such as borders and the progress ring's line,
+   keep their values, and those in `vw` and `vh` follow the view. The tiny
+   query comes last, so it wins where both match. */
+@media (height < 500px) or (width < 440px) {
+  :root {
+    font-size: var(--small-device-font-size);
+  }
+}
+
+@media (height < 430px) or (width < 375px) {
+  :root {
+    font-size: var(--tiny-device-font-size);
+  }
+}
+
+body {
+  background-color: var(--page-color);
+  color: CanvasText;
+  letter-spacing: 0.02em;
+  line-height: 1.5em;
+}
+
+/*
+ * Each prompt and dialog holds its words twice, for a keyboard and for a
+ * touch screen, in `data-input` elements: a touch screen, which has no
+ * hover and a coarse pointer, shows the `touch` ones, and every other
+ * device the `keyboard` ones. `display: none` hides the other, as `hidden`
+ * would lose to any later `display` rule; `revert` gives an element back
+ * its own, inline for a span and block for a paragraph.
+ */
+[data-input="touch"] {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  [data-input="keyboard"] {
+    display: none;
+  }
+
+  [data-input="touch"] {
+    display: revert;
+  }
+}
+
+/*
+ * The WebGL canvas stays transparent and fills the viewport behind the page.
+ * Its grab cursor says a drag turns the scene. The browser neither scrolls
+ * nor zooms on a touch drag or pinch over it, and selects no text on a
+ * mouse drag; Safari still needs the prefixed property.
+ */
+.scene {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/*
+ * Set by src/input/drag.js while a press holds the pointer. That module
+ * cancels the press's default, to keep focus where it was, which in Firefox
+ * also stops the canvas's active state, so the cursor follows this instead.
+ */
+.scene[data-dragging] {
+  cursor: grabbing;
+}
+
+/*
+ * Fixed, and later in the document, so it paints over the canvas. Its box
+ * spans the viewport's width, so the pointer passes through it, and only
+ * its controls, the direct children, take it. The arrow buttons sit at its
+ * two ends.
+ */
+.controls {
+  position: fixed;
+  inset-inline: 0;
+  bottom: max(var(--controls-offset), env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--controls-gap);
+  padding-inline:
+    max(var(--controls-inset), env(safe-area-inset-left))
+    max(var(--controls-inset), env(safe-area-inset-right));
+  pointer-events: none;
+  transition: opacity var(--controls-fade-duration);
+}
+
+.controls:not([data-hidden]) > * {
+  pointer-events: auto;
+}
+
+/*
+ * The hidden controls, toggled by Escape in src/ui/controls-toggle.js:
+ * transparent, and passed through by the pointer to the canvas, but still
+ * within keyboard reach, which `visibility`, `display` or `inert` would
+ * end.
+ */
+.controls[data-hidden] {
+  opacity: 0;
+}
+
+/*
+ * Every button, `.bouncy`, is two nested elements: the `<button>` itself,
+ * which scales on hover, and its `.bouncy-face`, which scales on press, so
+ * the two multiply and never fight. src/ui/bouncy-button.js sets
+ * `data-hover` (`in` or `out`) and `data-press` (`down` or `up`), since a
+ * keyframe cannot run on leaving `:hover`; a button shows no animation
+ * until it is first touched. Its focus ring is the browser's own, drawn
+ * round the face. The tap highlight Android flashes over a pressed button
+ * is switched off, and the browser's touch callout and text selection,
+ * which a long-press would start, with it.
+ */
+.bouncy {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--button-font-weight);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.bouncy:focus-visible {
+  outline: none;
+}
+
+.bouncy:focus-visible > .bouncy-face {
+  outline: auto;
+}
+
+.bouncy-face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .bouncy:not([aria-disabled="true"])[data-hover="in"] {
+    animation: bounce-hover var(--bounce-hover-duration) ease-out forwards;
+  }
+
+  .bouncy:not([aria-disabled="true"])[data-hover="out"] {
+    animation: bounce-unhover var(--bounce-hover-duration) ease-out forwards;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bouncy:not([aria-disabled="true"])[data-press="down"] > .bouncy-face {
+    animation: bounce-press var(--bounce-press-duration) ease-out forwards;
+  }
+
+  .bouncy:not([aria-disabled="true"])[data-press="up"] > .bouncy-face {
+    animation: bounce-release var(--bounce-press-duration) ease-out forwards;
+  }
+}
+
+/* Reduced motion: a short plain change to each state's settled scale. */
+@media (prefers-reduced-motion: reduce) {
+  .bouncy,
+  .bouncy-face {
+    transition: scale var(--bounce-reduced-duration);
+  }
+
+  .bouncy:not([aria-disabled="true"])[data-press="down"] > .bouncy-face {
+    scale: var(--bounce-press-scale);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (hover: hover) {
+  .bouncy:not([aria-disabled="true"])[data-hover="in"] {
+    scale: var(--bounce-hover-scale);
+  }
+}
+
+@keyframes bounce-hover {
+  0% {
+    scale: 1;
+  }
+
+  50% {
+    scale: var(--bounce-hover-overshoot);
+  }
+
+  100% {
+    scale: var(--bounce-hover-scale);
+  }
+}
+
+@keyframes bounce-unhover {
+  0% {
+    scale: var(--bounce-hover-scale);
+  }
+
+  50% {
+    scale: var(--bounce-unhover-undershoot);
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes bounce-press {
+  0% {
+    scale: 1;
+  }
+
+  50% {
+    scale: var(--bounce-press-overshoot);
+  }
+
+  100% {
+    scale: var(--bounce-press-scale);
+  }
+}
+
+@keyframes bounce-release {
+  0% {
+    scale: var(--bounce-press-scale);
+  }
+
+  50% {
+    scale: var(--bounce-release-undershoot);
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+/*
+ * Each arrow button is a disc holding a chevron drawn in its text colour,
+ * with no visible text: its `aria-label` names it. A disabled one is
+ * `aria-disabled`, not `disabled`, so it stays focusable and its tooltip
+ * can say why.
+ */
+.round-button {
+  display: grid;
+  width: var(--round-button-size);
+  height: var(--round-button-size);
+  color: var(--round-button-color);
+  transition: opacity var(--disabled-transition-duration);
+}
+
+.round-button > .bouncy-face {
+  border-radius: 50%;
+  background-color: var(--round-button-background);
+}
+
+.round-button svg {
+  width: var(--round-button-icon-size);
+  height: var(--round-button-icon-size);
+  transition: opacity var(--disabled-transition-duration);
+}
+
+/* The icons' drawing, shared by the buttons and the tooltips' inline copy. */
+.round-button svg,
+.inline-button svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+/* The `<symbol>`s the icons are drawn from, which draw nothing themselves. */
+.icon-sprites {
+  position: absolute;
+}
+
+/*
+ * The Menu button, src/ui/help-dialog.js: fixed at the top left, opposite
+ * the Play/Pause button, and outside the controls, so Escape and the
+ * controls setting never hide it and a touch screen can always reopen the
+ * Help and Settings modal. The `.round-button` rules draw and grey it.
+ */
+.menu-button {
+  position: fixed;
+  top: max(var(--play-button-offset), env(safe-area-inset-top));
+  left: max(var(--controls-inset), env(safe-area-inset-left));
+}
+
+/*
+ * The Previous Track button's slot, src/ui/previous-track.js: fixed at the
+ * top left, directly below the Menu button, clear of the caption at the
+ * bottom on a narrow screen, out of the toolbar's flow. The slot, not the
+ * button, fades and scales, since the button's `scale` is the hover
+ * bounce's. `data-state` is `showing` or `hiding` while it animates, and
+ * absent while `hidden`. It scales from its centre.
+ */
+.previous-track {
+  position: fixed;
+  top: calc(
+    max(var(--play-button-offset), env(safe-area-inset-top)) +
+      var(--round-button-size) + var(--controls-gap)
+  );
+  left: max(var(--controls-inset), env(safe-area-inset-left));
+  transform-origin: center;
+}
+
+.previous-track[data-state="hiding"] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .previous-track[data-state="showing"] {
+    animation: previous-track-show var(--previous-track-show-duration)
+      ease-out forwards;
+  }
+
+  .previous-track[data-state="hiding"] {
+    animation: previous-track-hide var(--previous-track-hide-duration) ease-in
+      forwards;
+  }
+}
+
+/* Reduced motion: the button only fades, with no change of size. */
+@media (prefers-reduced-motion: reduce) {
+  .previous-track[data-state="showing"] {
+    animation: previous-track-fade-in var(--previous-track-show-duration)
+      ease-out forwards;
+  }
+
+  .previous-track[data-state="hiding"] {
+    animation: previous-track-fade-out var(--previous-track-hide-duration)
+      ease-in forwards;
+  }
+}
+
+@keyframes previous-track-show {
+  0% {
+    opacity: 0;
+    scale: var(--previous-track-hidden-scale);
+  }
+
+  60% {
+    opacity: 1;
+    scale: var(--previous-track-overshoot-scale);
+  }
+
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes previous-track-hide {
+  0% {
+    opacity: 1;
+    scale: 1;
+  }
+
+  100% {
+    opacity: 0;
+    scale: var(--previous-track-hidden-scale);
+  }
+}
+
+@keyframes previous-track-fade-in {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes previous-track-fade-out {
+  0% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.round-button[aria-disabled="true"] {
+  cursor: default;
+  opacity: var(--disabled-opacity);
+}
+
+.round-button[aria-disabled="true"] svg {
+  opacity: var(--disabled-icon-opacity);
+}
+
+/*
+ * The prompt's and the page dialogs' text buttons: the button is a box
+ * round its face, and the face a capsule in the page's own colour, with no
+ * border, at least as high as a round button. Its focus ring is the shared
+ * `.bouncy` one.
+ */
+.text-button {
+  display: inline-grid;
+}
+
+.text-button > .bouncy-face {
+  width: auto;
+  height: auto;
+  min-block-size: var(--text-button-min-height);
+  padding-inline: var(--text-button-padding-inline);
+  border-radius: var(--text-button-radius);
+  background-color: var(--text-button-background);
+  color: var(--round-button-color);
+}
+
+/*
+ * A key's name in a tooltip or a prompt, src/ui/rich-text.js and
+ * index.html: a `<kbd>` drawn as a small keyboard key, a thin border on
+ * three sides and a thicker one at the bottom. It sits upright inside a
+ * hint, which is grey and italic.
+ */
+.key-cap {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--key-cap-size);
+  block-size: var(--key-cap-size);
+  margin-inline: var(--key-cap-margin-inline);
+  padding-inline: var(--key-cap-padding-inline);
+  border: var(--key-cap-border-width) solid currentColor;
+  border-bottom-width: var(--key-cap-border-bottom-width);
+  border-radius: var(--key-cap-radius);
+  font: inherit;
+  font-style: normal;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+/* Only the "p" has a descender, which would touch the thick bottom
+   border: the padding lifts the centred letter by half of itself. */
+.key-cap[data-key="p"] {
+  padding-block-end: calc(2 * var(--key-cap-p-raise));
+}
+
+.hint {
+  color: var(--hint-color);
+  font-style: italic;
+}
+
+/*
+ * The Previous Track button's icon inline in a tooltip, src/ui/rich-text.js:
+ * a circle with a thin border, a little bigger than a key cap, holding a
+ * smaller copy of the button's icon, drawn from the same `<symbol>`.
+ */
+.inline-button {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--inline-button-size);
+  block-size: var(--inline-button-size);
+  margin-inline: var(--inline-button-margin-inline);
+  border: var(--inline-button-border-width) solid currentColor;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.inline-button svg {
+  width: var(--inline-button-icon-size);
+  height: var(--inline-button-icon-size);
+}
+
+/*
+ * The page dialogs, src/ui/dialogs.js: non-modal, so the page behind
+ * stays live, and centred in the viewport by a fixed box with auto
+ * margins, which the browser's own `fit-content` size leaves room for.
+ */
+.page-dialog {
+  position: fixed;
+  inset: 0;
+  /* border-box, so the gutter is kept from the box's edge, padding
+     included; the widest box is the max width of text plus its padding */
+  box-sizing: border-box;
+  max-inline-size: min(
+    var(--dialog-max-width) + 2 * var(--panel-padding),
+    100% - 2 * var(--dialog-gutter)
+  );
+  margin: auto;
+  padding: var(--panel-padding);
+  border: none;
+  border-radius: var(--panel-radius);
+  background-color: var(--panel-background);
+  color: var(--panel-color);
+  text-align: center;
+}
+
+/* A dialog fades in and out as the prompt does, sharing its durations and
+   scales, but scales from its exact centre. */
+.page-dialog {
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-dialog[data-state="showing"] {
+    animation: prompt-show var(--prompt-show-duration) ease-out forwards;
+  }
+
+  .page-dialog[data-state="hiding"] {
+    animation: prompt-hide var(--prompt-hide-duration) ease-in forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-dialog[data-state="showing"] {
+    animation: tooltip-fade-in var(--prompt-show-duration) ease-out forwards;
+  }
+
+  .page-dialog[data-state="hiding"] {
+    animation: tooltip-fade-out var(--prompt-hide-duration) ease-in forwards;
+  }
+}
+
+.page-dialog > * {
+  margin-block: 0 var(--panel-gap);
+}
+
+.page-dialog > :last-child {
+  margin-block-end: 0;
+}
+
+/*
+ * The Help and Settings modal, src/ui/help-dialog.js: opened with
+ * `showModal()`, so the page behind is inert, and centred in the viewport
+ * by a fixed box with auto margins. Its backdrop is a 70%-opaque scrim
+ * that veils the page behind in its own colour, so the
+ * panel reads clearly; the scrim is unblurred and still shows a change of
+ * theme or controls live. The panel looks as the
+ * page dialogs do, with no blur behind it; it fits down to a viewport
+ * 300px wide, and scrolls inside itself when the viewport is too short.
+ * `data-state` is `showing` or `hiding` while it animates, growing from
+ * and shrinking to a point near the Menu button.
+ */
+.help-dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  inline-size: min(
+    var(--dialog-max-width) + 2 * var(--panel-padding),
+    100% - 2 * var(--dialog-gutter)
+  );
+  max-inline-size: none;
+  max-block-size: calc(100dvh - 2 * var(--dialog-gutter));
+  margin: auto;
+  padding: 0; /* the scrolling `.help-body` pads, so its scrollbar sits at
+                 the panel's edge */
+  overflow: hidden;
+  border: none;
+  border-radius: var(--panel-radius);
+  background-color: var(--panel-background);
+  color: var(--panel-color);
+  text-align: left;
+  transform-origin: var(--help-origin);
+}
+
+/* Open, the panel stacks its text, which scrolls, and so lets the dismiss
+   button, pinned to the panel's corner, stay put. */
+.help-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.help-body {
+  min-block-size: 0;
+  padding: var(--panel-padding);
+  /* a column at the right that no text enters, for the pinned button */
+  padding-inline-end: calc(
+    var(--panel-padding) + var(--round-button-size) + var(--help-dismiss-gap)
+  );
+  overflow-y: auto;
+}
+
+.help-dismiss {
+  position: absolute;
+  inset-block-start: var(--panel-padding);
+  inset-inline-end: var(--panel-padding);
+}
+
+.help-dialog::backdrop {
+  background: var(--help-scrim-color);
+}
+
+.help-dialog[data-state="hiding"] {
+  pointer-events: none;
+}
+
+/* The scrim only fades, whatever the motion setting. */
+.help-dialog[data-state="showing"]::backdrop {
+  animation: tooltip-fade-in var(--help-scrim-open-duration) ease-out forwards;
+}
+
+.help-dialog[data-state="hiding"]::backdrop {
+  animation: tooltip-fade-out var(--help-scrim-close-duration) ease-in forwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .help-dialog[data-state="showing"] {
+    animation: help-show var(--help-open-duration) ease-out forwards;
+  }
+
+  .help-dialog[data-state="hiding"] {
+    animation: help-hide var(--help-close-duration) ease-in forwards;
+  }
+}
+
+/* Reduced motion: the modal only fades, with no change of size. */
+@media (prefers-reduced-motion: reduce) {
+  .help-dialog[data-state="showing"] {
+    animation: tooltip-fade-in var(--help-open-duration) ease-out forwards;
+  }
+
+  .help-dialog[data-state="hiding"] {
+    animation: tooltip-fade-out var(--help-close-duration) ease-in forwards;
+  }
+}
+
+@keyframes help-show {
+  0% {
+    opacity: 0;
+    scale: var(--help-start-scale);
+  }
+
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes help-hide {
+  0% {
+    opacity: 1;
+    scale: 1;
+  }
+
+  100% {
+    opacity: 0;
+    scale: var(--help-start-scale);
+  }
+}
+
+/* The small heading "Help" at the top left, level with the dismiss button
+   at the top right. */
+.help-body > h2:first-child {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--round-button-size);
+}
+
+.help-dialog h2 {
+  margin: 0;
+  font-size: var(--help-heading-font-size);
+}
+
+.help-body > :not(h2:first-child) {
+  margin-block: 0 var(--panel-gap);
+}
+
+.help-body > :last-child {
+  margin-block-end: 0;
+}
+
+.help-dialog ul {
+  padding-inline-start: 1.25em;
+}
+
+.help-dialog li + li {
+  margin-block-start: var(--help-list-gap);
+}
+
+/* One setting: its legend, then a toggle and, with a keyboard, the key
+   that does the same. */
+.setting {
+  min-inline-size: 0;
+  padding: 0;
+  border: none;
+}
+
+.setting legend {
+  padding: 0;
+  margin-block-end: var(--setting-gap);
+}
+
+.setting-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--setting-gap);
+}
+
+/*
+ * A segmented toggle: native radios, each drawn as one option of a capsule.
+ * The radio itself is stretched over its label and invisible, so a press
+ * anywhere on the option selects it and a keyboard still focuses it, and
+ * the option beside it is drawn from its state.
+ */
+.segmented {
+  display: flex;
+  overflow: hidden;
+  border: var(--segment-border-width) solid var(--segment-border-color);
+  border-radius: var(--text-button-radius);
+}
+
+.segmented > label {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented span {
+  display: grid;
+  place-items: center;
+  min-block-size: var(--segment-min-height);
+  padding-inline: var(--segment-padding-inline);
+  transition:
+    background-color var(--segment-transition-duration),
+    color var(--segment-transition-duration);
+}
+
+.segmented input:checked + span {
+  background-color: var(--segment-checked-background);
+  color: var(--segment-checked-color);
+}
+
+.segmented input:focus-visible + span {
+  outline: var(--segment-focus-width) solid Highlight;
+  outline-offset: calc(-1 * var(--segment-focus-width));
+}
+
+/*
+ * The prompt, src/ui/prompt.js, at the top centre of the viewport
+ * and outside the controls, so Escape never hides it. Only the prompt
+ * shown, the one child without `hidden`, draws a panel.
+ */
+.prompt {
+  position: fixed;
+  top: var(--prompt-offset);
+  left: 50%;
+  max-inline-size: calc(100% - 2 * var(--prompt-side-clearance));
+  translate: -50% 0;
+  color: var(--panel-color);
+  text-align: center;
+}
+
+/* A view wider than it is high runs a prompt's words along one line: its
+   line breaks, each followed by a space in the markup, are hidden, and the
+   prompt may be as wide as its words, up to its own maximum, rather than
+   the half of the view that its `left: 50%` leaves. */
+@media (aspect-ratio > 1) {
+  .prompt {
+    inline-size: max-content;
+  }
+
+  .prompt br {
+    display: none;
+  }
+}
+
+.prompt > * {
+  margin: 0;
+  padding: var(--panel-padding);
+  border-radius: var(--panel-radius);
+  background-color: var(--panel-background);
+}
+
+/* In a wide view, a prompt's words are on one line, so it needs less above
+   and below them. */
+@media (aspect-ratio > 1) {
+  .prompt > * {
+    padding-block: var(--prompt-landscape-padding-block);
+  }
+}
+
+.prompt > * {
+  transform-origin: 50% var(--prompt-origin-y);
+}
+
+/* A prompt fading out leaves the flow, so the one replacing it sits where
+   it will stay, and the two cross-fade. */
+.prompt > [data-state="hiding"] {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0; /* its width is set from JavaScript, as it was */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prompt > [data-state="showing"] {
+    animation: prompt-show var(--prompt-show-duration) ease-out forwards;
+  }
+
+  .prompt > [data-state="hiding"] {
+    animation: prompt-hide var(--prompt-hide-duration) ease-in forwards;
+  }
+}
+
+/* Reduced motion: a prompt only fades, with no change of size. */
+@media (prefers-reduced-motion: reduce) {
+  .prompt > [data-state="showing"] {
+    animation: tooltip-fade-in var(--prompt-show-duration) ease-out forwards;
+  }
+
+  .prompt > [data-state="hiding"] {
+    animation: tooltip-fade-out var(--prompt-hide-duration) ease-in forwards;
+  }
+}
+
+@keyframes prompt-show {
+  0% {
+    opacity: 0;
+    scale: var(--prompt-hidden-scale);
+  }
+
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes prompt-hide {
+  0% {
+    opacity: 1;
+    scale: 1;
+  }
+
+  100% {
+    opacity: 0;
+    scale: var(--prompt-leaving-scale);
+  }
+}
+
+.prompt > * > * {
+  margin-block: 0 var(--panel-gap);
+}
+
+.prompt > * > :last-child {
+  margin-block-end: 0;
+}
+
+/*
+ * The Play/Pause button, src/ui/play-button.js, fixed at the top right,
+ * out of the bar's flow, and hidden with the rest of the controls by
+ * Escape. Its `data-action` names the action it takes, and shows that
+ * action's icon; its `aria-label` names it. Like an arrow button, it is
+ * `aria-disabled` when disabled. Not wired yet: no markup uses it.
+ */
+.play-button {
+  position: fixed;
+  top: max(var(--play-button-offset), env(safe-area-inset-top));
+  right: max(var(--controls-inset), env(safe-area-inset-right));
+  display: grid;
+  width: var(--play-button-size);
+  height: var(--play-button-size);
+  color: var(--play-button-color);
+  transition: opacity var(--disabled-transition-duration);
+}
+
+.play-button > .bouncy-face {
+  border-radius: 50%;
+  background-color: var(--play-button-background);
+}
+
+.play-button[hidden] {
+  display: none;
+}
+
+/*
+ * The progress ring, src/ui/play-button.js: a conic gradient filled to
+ * `--play-progress-angle`, masked to a thin ring and, where each caption
+ * begins, to a gap, `--play-progress-gaps`, set by the script. It fades in
+ * and out by `data-shown`, and never takes the pointer.
+ */
+.play-progress {
+  position: absolute;
+  inset: calc(-1 * var(--play-progress-gap));
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--play-progress-color) var(--play-progress-angle, 0deg),
+    transparent 0
+  );
+  mask:
+    radial-gradient(
+      farthest-side,
+      transparent calc(100% - var(--play-progress-width)),
+      #000 calc(100% - var(--play-progress-width))
+    ),
+    var(--play-progress-gaps, linear-gradient(#000, #000));
+  mask-composite: intersect;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--play-progress-fade-duration);
+}
+
+.play-progress[data-shown] {
+  opacity: 1;
+}
+
+.play-button[aria-disabled="true"] {
+  cursor: default;
+  opacity: var(--disabled-opacity);
+}
+
+.play-button svg {
+  grid-area: 1 / 1;
+  width: var(--play-button-icon-size);
+  height: var(--play-button-icon-size);
+  fill: currentColor;
+  transition: opacity var(--disabled-transition-duration);
+}
+
+.play-button[aria-disabled="true"] svg {
+  opacity: var(--disabled-icon-opacity);
+}
+
+.play-button:not([data-action="play"]) [data-icon="play"],
+.play-button:not([data-action="pause"]) [data-icon="pause"] {
+  display: none;
+}
+
+/*
+ * The one tooltip, src/ui/tooltip.js, shared by the circular buttons: a
+ * manual popover, so it shows in the top layer, above the Help and
+ * Settings modal; fixed, outside the controls, and passed through by the
+ * pointer.
+ * The script sets `top` or `bottom` and `left`, beside the button, and
+ * `--tooltip-pointer-x`, the pointer's distance from the box's left edge;
+ * `data-placement` says whether the box sits `above` the button or
+ * `below` it, and so which edge the pointer is on. `data-state` is
+ * `showing` or `hiding` while it animates, and absent while `hidden`: it
+ * scales from the pointer's tip, so it grows from and shrinks to the button.
+ */
+.tooltip {
+  position: fixed;
+  /* the manual popover's own styles, which would stretch the box with
+     `inset: 0` and auto margins, and clip the pointer with `overflow` */
+  inset: auto;
+  margin: 0;
+  border: 0;
+  overflow: visible;
+  z-index: var(--tooltip-layer);
+  inline-size: max-content;
+  max-inline-size: min(
+    var(--tooltip-max-width),
+    100% - 2 * var(--tooltip-gutter)
+  );
+  padding: var(--tooltip-padding);
+  border-radius: var(--tooltip-radius);
+  background-color: var(--tooltip-background);
+  color: var(--tooltip-color);
+  font-size: var(--tooltip-font-size);
+  font-weight: bold;
+  line-height: var(--tooltip-line-height);
+  pointer-events: none;
+}
+
+.tooltip::after {
+  content: "";
+  position: absolute;
+  left: var(--tooltip-pointer-x);
+  translate: -50% 0;
+  border: var(--tooltip-pointer-size) solid transparent;
+}
+
+.tooltip[data-placement="above"] {
+  /* the triangle's tip: its depth below the box's bottom edge */
+  transform-origin: var(--tooltip-pointer-x)
+    calc(100% + var(--tooltip-pointer-size));
+}
+
+.tooltip[data-placement="above"]::after {
+  top: 100%;
+  border-top-color: var(--tooltip-background);
+}
+
+.tooltip[data-placement="below"] {
+  /* the triangle's tip: its depth above the box's top edge */
+  transform-origin: var(--tooltip-pointer-x)
+    calc(-1 * var(--tooltip-pointer-size));
+}
+
+.tooltip[data-placement="below"]::after {
+  bottom: 100%;
+  border-bottom-color: var(--tooltip-background);
+}
+
+/* The hint's grey is for the light-on-dark panels; here the ground is
+   reversed, so it takes its own grey, and it stays regular weight beside
+   the bold lines. */
+.tooltip .hint {
+  color: var(--tooltip-hint-color);
+  font-weight: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tooltip[data-state="showing"] {
+    animation: tooltip-show var(--tooltip-show-duration) ease-out forwards;
+  }
+
+  .tooltip[data-state="hiding"] {
+    animation: tooltip-hide var(--tooltip-hide-duration) ease-in forwards;
+  }
+}
+
+/* Reduced motion: the tooltip only fades, with no change of size. */
+@media (prefers-reduced-motion: reduce) {
+  .tooltip[data-state="showing"] {
+    animation: tooltip-fade-in var(--tooltip-show-duration) ease-out forwards;
+  }
+
+  .tooltip[data-state="hiding"] {
+    animation: tooltip-fade-out var(--tooltip-hide-duration) ease-in forwards;
+  }
+}
+
+@keyframes tooltip-show {
+  0% {
+    opacity: 0;
+    scale: var(--tooltip-hidden-scale);
+  }
+
+  50% {
+    scale: var(--tooltip-overshoot-scale);
+  }
+
+  100% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes tooltip-hide {
+  0% {
+    opacity: 1;
+    scale: 1;
+  }
+
+  100% {
+    opacity: 0;
+    scale: var(--tooltip-hidden-scale);
+  }
+}
+
+@keyframes tooltip-fade-in {
+  0% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes tooltip-fade-out {
+  0% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/*
+ * The caption of a scene, src/ui/caption.js: a subtitle at the bottom
+ * centre, just above the toolbar, outside the controls, so Escape never
+ * hides it. Centred by auto margins in a box spanning the viewport, shrunk
+ * to its text. The pointer passes through it to the canvas.
+ */
+.caption {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(
+    var(--controls-offset) + var(--round-button-size) + var(--caption-offset)
+  );
+  inline-size: fit-content;
+  max-inline-size: min(
+    var(--caption-max-width),
+    100% - 2 * var(--caption-side-clearance)
+  );
+  margin-inline: auto;
+  padding: var(--panel-padding);
+  border-radius: var(--panel-radius);
+  background-color: var(--panel-background);
+  color: var(--panel-color);
+  font-size: var(--caption-font-size);
+  text-align: center;
+  pointer-events: none;
+}
+
+.caption {
+  transform-origin: 50% var(--caption-origin-y);
+}
+
+/* A caption fades in and out as the prompt does, sharing its durations and
+   scales; a box already showing changes its words with no animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .caption[data-state="showing"] {
+    animation: prompt-show var(--prompt-show-duration) ease-out forwards;
+  }
+
+  .caption[data-state="hiding"] {
+    animation: prompt-hide var(--prompt-hide-duration) ease-in forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caption[data-state="showing"] {
+    animation: tooltip-fade-in var(--prompt-show-duration) ease-out forwards;
+  }
+
+  .caption[data-state="hiding"] {
+    animation: tooltip-fade-out var(--prompt-hide-duration) ease-in forwards;
+  }
+}
+
+.caption > h2 {
+  margin: 0 0 var(--caption-gap);
+  font-size: var(--caption-title-font-size);
+}
+
+.caption > p {
+  margin: 0;
+}
+
+/*
+ * The loading screen: last in the document, so it paints over the page,
+ * and opaque in the page's colour, so it takes every press and shows
+ * nothing beneath. src/main.js sets `data-loaded` on it once frames come
+ * steadily, which fades its spinner and words out, then its background
+ * four times more slowly, and hides it, its visibility switching only once
+ * the background's fade ends, or `data-failed` where the shader cannot
+ * compile, which swaps the spinner and its words for the apology. The
+ * spinner turns by `transform` alone, which browsers animate off the main
+ * thread.
+ */
+.loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--loading-gap);
+  padding: var(--dialog-gutter);
+  background-color: var(--page-color);
+  color: CanvasText;
+  text-align: center;
+}
+
+.loading[data-loaded] {
+  background-color: transparent;
+  pointer-events: none; /* the scene takes presses as it fades in */
+  visibility: hidden;
+  transition:
+    background-color var(--loading-fade-duration),
+    visibility 0s var(--loading-fade-duration);
+}
+
+.loading[data-loaded] > * {
+  opacity: 0;
+  transition: opacity var(--loading-content-fade-duration);
+}
+
+.loading > p {
+  margin: 0;
+}
+
+/*
+ * The words are drawn as outlines, because no font has loaded when the
+ * loading screen first shows. They take the ink colour, so Light and Dark
+ * Mode recolour them.
+ */
+.loading-words {
+  width: min(var(--loading-words-width), 100%);
+  height: auto;
+  fill: currentColor;
+}
+
+.loading-spinner {
+  width: var(--loading-spinner-size);
+  height: var(--loading-spinner-size);
+  border: var(--loading-spinner-stroke) solid var(--loading-spinner-track);
+  border-top-color: CanvasText;
+  border-radius: 50%;
+  animation: loading-turn var(--loading-turn-duration) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation-duration: var(--loading-reduced-turn-duration);
+  }
+}
+
+@keyframes loading-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.loading:not([data-failed]) > [data-loading="failed"],
+.loading[data-failed] > :not([data-loading="failed"]) {
+  display: none;
+}
